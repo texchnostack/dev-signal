@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Directional Grid</title>
+  <style>
+    :root { color-scheme: dark; --ink:#edf1ed; --muted:#9eaaa2; --panel:#171c19; --line:#313a34; --up:#59d69a; --down:#f39a5c; --left:#8db6ff; --right:#d895f2; --accent:#e8d77c; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:#101411; color:var(--ink); font:15px/1.4 Inter, ui-sans-serif, system-ui, sans-serif; }
+    main { max-width:1120px; margin:auto; padding:28px 20px 42px; }
+    header { display:flex; justify-content:space-between; gap:24px; align-items:flex-end; border-bottom:1px solid var(--line); padding-bottom:21px; margin-bottom:22px; }
+    h1 { margin:0; font-size:clamp(25px,4vw,38px); letter-spacing:-.045em; }
+    header p { margin:5px 0 0; color:var(--muted); }
+    .readout { color:var(--accent); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:24px; }
+    .controls { background:var(--panel); border:1px solid var(--line); padding:17px; align-self:start; }
+    .group { border:0; padding:0 0 17px; margin:0 0 17px; border-bottom:1px solid var(--line); }
+    .group:last-child { border:0; padding:0; margin:0; }
+    legend, .label { color:var(--muted); font-size:11px; letter-spacing:.1em; text-transform:uppercase; margin-bottom:10px; display:block; }
+    .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    label { display:block; color:var(--muted); font-size:12px; }
+    input { margin-top:5px; width:100%; border:1px solid #49554d; background:#0e120f; color:var(--ink); padding:8px; font:inherit; border-radius:3px; }
+    input[type="range"] { padding:0; accent-color:var(--accent); }
+    .buttons { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+    button { appearance:none; cursor:pointer; border:1px solid #566158; color:var(--ink); background:#222a24; border-radius:3px; padding:9px 8px; font:600 13px/1 Inter, sans-serif; }
+    button:hover { background:#2e3831; } button.primary { background:var(--accent); color:#242313; border-color:var(--accent); } button.active { outline:2px solid var(--accent); outline-offset:2px; }
+    .legend { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; }
+    .legend span { display:flex; align-items:center; gap:7px; } .dot { width:10px; height:10px; border-radius:2px; }
+    .stage { min-width:0; }
+    #gridWrap { position:relative; width:min(100%, 720px); aspect-ratio:1; background:#0a0d0b; border:1px solid var(--line); margin:auto; }
+    #grid { display:grid; width:100%; height:100%; }
+    .cell { border:1px solid rgba(255,255,255,.08); min-width:0; min-height:0; position:relative; transition:background-color .08s linear; }
+    .cell::after { content:""; position:absolute; inset:26%; background:currentColor; clip-path:polygon(50% 0, 100% 100%, 50% 76%, 0 100%); }
+    .up { background:color-mix(in srgb, var(--up) 18%, transparent); color:var(--up); }
+    .down { background:color-mix(in srgb, var(--down) 18%, transparent); color:var(--down); } .down::after { transform:rotate(180deg); }
+    .left { background:color-mix(in srgb, var(--left) 18%, transparent); color:var(--left); } .left::after { transform:rotate(-90deg); }
+    .right { background:color-mix(in srgb, var(--right) 18%, transparent); color:var(--right); } .right::after { transform:rotate(90deg); }
+    .cursor { outline:2px solid var(--accent); outline-offset:-2px; z-index:2; }
+    .caption { max-width:720px; margin:12px auto 0; color:var(--muted); font-size:13px; display:flex; justify-content:space-between; gap:12px; }
+    .toggle { display:flex; align-items:center; gap:8px; cursor:pointer; color:var(--ink); font-size:13px; } .toggle input { width:auto; margin:0; }
+    @media (max-width:720px) { main{padding:20px 14px} header{align-items:flex-start; flex-direction:column; gap:10px}.layout{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}.group{margin:0;padding:0;border:0}.group:last-child{grid-column:span 2}.caption{font-size:12px} }
+  </style>
+</head>
+<body>
+<main>
+  <header><div><h1>Directional Grid</h1><p>Sequential, in-place cellular movement.</p></div><div class="readout">STEP <span id="stepCount">0</span></div></header>
+  <div class="layout">
+    <aside class="controls">
+      <fieldset class="group"><legend>Grid</legend><div class="pair"><label>Width<input id="width" type="number" min="2" max="60" value="18"></label><label>Height<input id="height" type="number" min="2" max="60" value="18"></label></div></fieldset>
+      <fieldset class="group"><legend>Run</legend><div class="buttons"><button class="primary" id="step">Step</button><button id="run">Run</button><button id="randomize">Randomize</button><button id="reset">Reset</button></div><label class="label" style="margin-top:14px">Scan speed <span id="speedValue">24</span> cells/sec</label><input id="speed" type="range" min="1" max="120" value="24"></fieldset>
+      <fieldset class="group"><legend>Scan</legend><label class="toggle"><input id="showCursor" type="checkbox" checked> Show scan cursor</label><p style="color:var(--muted);font-size:12px;margin:10px 0 0">Bottom-right → upper-left. Updates happen immediately.</p></fieldset>
+      <section class="group"><span class="label">States</span><div class="legend"><span><i class="dot" style="background:var(--up)"></i>Up</span><span><i class="dot" style="background:var(--down)"></i>Down</span><span><i class="dot" style="background:var(--left)"></i>Left</span><span><i class="dot" style="background:var(--right)"></i>Right</span></div></section>
+    </aside>
+    <section class="stage"><div id="gridWrap"><div id="grid" aria-label="Directional cell grid"></div></div><div class="caption"><span id="status">Random initial state</span><span id="cursorLabel">Ready to scan</span></div></section>
+  </div>
+</main>
+<script>
+  const states = ['up','down','left','right'];
+  const delta = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+  const el = Object.fromEntries(['width','height','step','run','randomize','reset','speed','speedValue','showCursor','grid','stepCount','status','cursorLabel'].map(id => [id, document.getElementById(id)]));
+  let grid = [], initial = [], stepNumber = 0, timer = null, cursor = null, scanIndex = 0;
+  function dimensions(){ return {w:+el.width.value, h:+el.height.value}; }
+  function randomGrid(){ const {w,h}=dimensions(); return Array.from({length:h},()=>Array.from({length:w},()=>states[Math.floor(Math.random()*4)])); }
+  function clone(g){ return g.map(row=>[...row]); }
+  function build(){ stop(); grid=randomGrid(); initial=clone(grid); stepNumber=0; scanIndex=0; cursor=null; render(); el.status.textContent='Random initial state'; }
+  function render(){ const {w,h}=dimensions(); el.grid.style.gridTemplateColumns=`repeat(${w},1fr)`; el.grid.replaceChildren(...grid.flatMap((row,y)=>row.map((state,x)=>{ const cell=document.createElement('div'); cell.className=`cell ${state}${cursor && cursor.x===x && cursor.y===y && el.showCursor.checked ? ' cursor':''}`; cell.setAttribute('aria-label',`${state} cell, column ${x+1}, row ${y+1}`); return cell; }))); el.stepCount.textContent=stepNumber; el.cursorLabel.textContent=cursor ? `Scanning ${cursor.x+1}, ${cursor.y+1}` : 'Ready to scan'; }
+  function processCell(x,y){ const {w,h}=dimensions(), state=grid[y][x], [dx,dy]=delta[state], tx=x+dx, ty=y+dy; if(tx>=0&&tx<w&&ty>=0&&ty<h&&grid[ty][tx]!==state) [grid[y][x],grid[ty][tx]]=[grid[ty][tx],grid[y][x]]; }
+  function scanOne(){ const {w,h}=dimensions(); const x=w-1-(scanIndex%w), y=h-1-Math.floor(scanIndex/w); cursor={x,y}; processCell(x,y); scanIndex++; if(scanIndex===w*h){ scanIndex=0; stepNumber++; el.status.textContent='Completed one full bottom-right → upper-left scan'; } else { el.status.textContent='Scanning cells in place'; } render(); }
+  function runStep(){ const {w,h}=dimensions(); do { scanOne(); } while(scanIndex!==0); }
+  function stop(){ if(timer) clearInterval(timer); timer=null; el.run.textContent='Run'; el.run.classList.remove('active'); }
+  function toggleRun(){ if(timer){stop();return} timer=setInterval(scanOne,1000/+el.speed.value); el.run.textContent='Pause'; el.run.classList.add('active'); }
+  el.step.onclick=()=>{stop();runStep()}; el.run.onclick=toggleRun; el.randomize.onclick=build; el.reset.onclick=()=>{stop();grid=clone(initial);stepNumber=0;scanIndex=0;cursor=null;render();el.status.textContent='Restored original random state'};
+  el.speed.oninput=()=>{el.speedValue.textContent=el.speed.value;if(timer){clearInterval(timer);timer=setInterval(scanOne,1000/+el.speed.value)}}; el.showCursor.onchange=render;
+  el.width.onchange=build; el.height.onchange=build; build();
+</script>
+</body>
+</html>
